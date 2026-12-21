@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rice-Crop Doctor — จากอาการสู่คำแนะนำ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* === THEME AND TYPOGRAPHY === */
+    :root {
+      --outer: #252a26;
+      --paper: #f8f6f1;
+      --ink: #1d2420;
+      --muted: #646a62;
+      --green: #315b46;
+      --sage: #a7b9a1;
+      --rust: #b44b31;
+      --gold: #d6ae57;
+      --line: #d7d1c5;
+      --font-display: 'Noto Sans Thai', sans-serif;
+      --font-body: 'Noto Sans Thai', sans-serif;
+      --ease: cubic-bezier(.2,.75,.2,1);
+      --slide-bg: var(--paper);
+      --stage-bg: var(--outer);
+    }
+
+    /* === RESET AND FIXED PRESENTATION STAGE === */
+    * { box-sizing: border-box; }
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+    .deck-viewport {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      background: var(--stage-bg, #000);
+    }
+    .deck-stage {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      background: var(--slide-bg, #fff);
+    }
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      display: block;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      background: var(--slide-bg, #fff);
+      transition: opacity .42s var(--ease);
+    }
+    .slide.active,
+    .slide.visible {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+      z-index: 1;
+    }
+    img,
+    video,
+    canvas,
+    svg {
+      max-width: 100%;
+      max-height: 100%;
+    }
+    .deck-controls {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 1000;
+    }
+    @media print {
+      html,
+      body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+      .deck-viewport { position: static; overflow: visible; background: #fff; }
+      .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; }
+      .slide {
+        position: relative;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+        width: 1920px;
+        height: 1080px;
+        break-after: page;
+        page-break-after: always;
+      }
+      .slide:last-child { break-after: auto; page-break-after: auto; }
+      .deck-controls { display: none !important; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .2s !important;
+      }
+    }
+
+    /* === PAPER AND FIELD-NOTE DECORATIONS === */
+    .paper-grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: .22;
+      background-image: radial-gradient(#8b816f .55px, transparent .65px);
+      background-size: 7px 7px;
+      mask-image: linear-gradient(90deg, #000, transparent 70%);
+    }
+    .binder {
+      position: absolute;
+      left: 54px;
+      top: 178px;
+      display: flex;
+      flex-direction: column;
+      gap: 110px;
+      z-index: 3;
+    }
+    .binder i {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #cfc9be;
+      background: #eeebe4;
+      box-shadow: inset 0 2px 5px #aba69c66;
+    }
+    .side-tabs {
+      position: absolute;
+      right: 0;
+      top: 0;
+      height: 100%;
+      width: 92px;
+      display: flex;
+      flex-direction: column;
+      z-index: 5;
+    }
+    .side-tabs span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: #26332d;
+      border-left: 1px solid #ffffff70;
+    }
+    .side-tabs span:nth-child(1) { background: #a8c2a4; }
+    .side-tabs span:nth-child(2) { background: #d4bd81; }
+    .side-tabs span:nth-child(3) { background: #d39b86; }
+    .side-tabs span:nth-child(4) { background: #9eb7bd; }
+    .content {
+      position: absolute;
+      left: 142px;
+      right: 145px;
+      top: 88px;
+      bottom: 90px;
+    }
+    .eyebrow {
+      color: var(--green);
+      font: 700 21px/1.3 'DM Sans', var(--font-body);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1, h2, h3 { font-family: var(--font-display); }
+    .title {
+      max-width: 1280px;
+      margin: 50px 0 28px;
+      color: var(--ink);
+      font-size: 91px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -.035em;
+    }
+    .lead {
+      max-width: 1070px;
+      color: #4d544e;
+      font-size: 31px;
+      line-height: 1.55;
+    }
+    .rule {
+      width: 120px;
+      height: 7px;
+      margin-top: 42px;
+      background: var(--rust);
+    }
+    .folio {
+      position: absolute;
+      right: 126px;
+      bottom: 58px;
+      color: #77786f;
+      font: 600 17px 'DM Sans', var(--font-body);
+      letter-spacing: .08em;
+    }
+    .slide-number {
+      color: var(--rust);
+      font: 600 28px 'Cormorant Garamond', serif;
+      margin-right: 10px;
+    }
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity .58s var(--ease), transform .58s var(--ease);
+    }
+    .slide.visible .reveal { opacity: 1; transform: translateY(0); }
+    .slide.visible .reveal:nth-child(2) { transition-delay: .08s; }
+    .slide.visible .reveal:nth-child(3) { transition-delay: .16s; }
+    .slide.visible .reveal:nth-child(4) { transition-delay: .23s; }
+
+    /* === SHARED COMPONENTS === */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+    .note-card {
+      position: relative;
+      background: #f0eee7;
+      border: 1px solid #ded8cc;
+      padding: 32px 36px;
+      box-shadow: 5px 6px 0 #e6e1d7;
+    }
+    .note-card h3 { font-size: 29px; margin: 0 0 15px; color: var(--ink); }
+    .note-card p { font-size: 23px; line-height: 1.55; margin: 0; color: #545b54; }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 17px;
+      border: 1px solid #bbc7b8;
+      border-radius: 999px;
+      background: #e5ece2;
+      color: #335341;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .action {
+      appearance: none;
+      border: 1px solid #355c48;
+      border-radius: 999px;
+      padding: 16px 24px;
+      background: #315b46;
+      color: #fff;
+      font: 700 21px var(--font-body);
+      cursor: pointer;
+      transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+    }
+    .action:hover { transform: translateY(-2px); background: #244936; box-shadow: 0 5px 0 #d8d2c6; }
+    .action:focus-visible, .choice:focus-visible, .nav-button:focus-visible, .scope-toggle:focus-visible {
+      outline: 4px solid #d6ae57;
+      outline-offset: 4px;
+    }
+    .action.secondary { background: transparent; color: #315b46; }
+    .choice {
+      appearance: none;
+      cursor: pointer;
+      text-align: left;
+      border: 1px solid #cfcabe;
+      background: #fbfaf6;
+      color: var(--ink);
+      padding: 20px 23px;
+      font: 600 23px/1.35 var(--font-body);
+      box-shadow: 3px 4px 0 #e9e5dc;
+      transition: .18s ease;
+    }
+    .choice:hover { border-color: var(--green); transform: translateY(-2px); }
+    .choice.selected { border: 2px solid var(--green); background: #e8eee6; }
+
+    /* === SLIDE 1: TITLE === */
+    .title-slide .content { top: 150px; }
+    .title-slide .title { max-width: 1180px; margin-top: 56px; font-size: 95px; }
+    .title-slide .lead { max-width: 960px; }
+    .seed-mark {
+      position: absolute;
+      right: 260px;
+      top: 185px;
+      width: 390px;
+      height: 390px;
+      border: 1px solid #c9c2b6;
+      border-radius: 50%;
+      opacity: .72;
+    }
+    .seed-mark::before, .seed-mark::after {
+      content: '';
+      position: absolute;
+      inset: 46px;
+      border: 1px solid #c9c2b6;
+      border-radius: 50%;
+    }
+    .seed-mark::after { inset: 94px; }
+    .rice-leaf {
+      position: absolute;
+      right: 420px;
+      top: 318px;
+      width: 76px;
+      height: 145px;
+      border-radius: 100% 0 100% 0;
+      transform: rotate(25deg);
+      background: #4c6d50;
+      box-shadow: 95px 50px 0 -10px #ba6a48, -75px 105px 0 -18px #d1ae56;
+    }
+
+    /* === SLIDE 2: BUILDER AND SCOPE === */
+    .builder-line { margin: 18px 0 32px; font-size: 22px; color: #50574f; }
+    .scope-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 27px; margin-top: 26px; }
+    .scope-block { background: #edeae2; border-top: 4px solid var(--green); padding: 22px 27px; }
+    .scope-block.pests { border-top-color: var(--rust); }
+    .scope-top { display: flex; align-items: baseline; gap: 14px; }
+    .scope-count { color: var(--green); font: 700 58px 'Cormorant Garamond', serif; }
+    .pests .scope-count { color: var(--rust); }
+    .scope-label { font-size: 25px; font-weight: 700; }
+    .scope-examples { color: #62685f; font-size: 19px; line-height: 1.5; margin: 2px 0 12px; }
+    .scope-toggle { appearance: none; background: none; border: 0; color: #315b46; text-decoration: underline; text-underline-offset: 4px; font: 700 17px var(--font-body); cursor: pointer; padding: 4px 0; }
+    .scope-list { display: none; color: #414941; font-size: 17px; line-height: 1.55; padding: 14px 0 0 21px; margin: 0; }
+    .scope-list.open { display: block; }
+    .source-line { margin-top: 19px; font-size: 18px; color: #697067; }
+
+    /* === SLIDE 3: SYSTEM PARTS === */
+    .architecture { position: relative; margin-top: 42px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .arch-card { min-height: 230px; padding: 26px 25px; background: #efede6; border-top: 5px solid var(--green); position: relative; }
+    .arch-card:nth-child(2) { border-color: #9c7d3c; }
+    .arch-card:nth-child(3) { border-color: var(--rust); }
+    .arch-card:nth-child(4) { border-color: #668794; }
+    .arch-step { font: 600 20px 'Cormorant Garamond', serif; color: #7a786d; }
+    .arch-card h3 { margin: 15px 0 10px; font-size: 26px; }
+    .arch-card p { margin: 0; font-size: 19px; line-height: 1.48; color: #586057; }
+    .flow-arrow { position: absolute; z-index: 3; top: 93px; color: var(--rust); font: 700 32px 'DM Sans'; }
+    .flow-arrow.a1 { left: 24.1%; } .flow-arrow.a2 { left: 49%; } .flow-arrow.a3 { left: 73.9%; }
+    .feedback-band { margin-top: 25px; padding: 18px 24px; background: #e3e9df; color: #34543e; font-size: 20px; }
+    .feedback-band strong { color: #203d2d; }
+
+    /* === SLIDE 4: INTERACTIVE DIAGNOSIS WALKTHROUGH === */
+    .demo-shell { display: grid; grid-template-columns: 1.05fr .95fr; gap: 34px; margin-top: 28px; }
+    .demo-console { min-height: 490px; background: #eeece4; border: 1px solid #d5d0c4; padding: 29px 34px; }
+    .console-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .console-top strong { font: 700 18px 'DM Sans'; color: #315b46; letter-spacing: .08em; }
+    .console-top span { color: #797c73; font-size: 16px; }
+    .demo-prompt { font-size: 27px; line-height: 1.4; font-weight: 700; margin-bottom: 22px; }
+    .choice-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .choice-row.symptoms { grid-template-columns: repeat(2, 1fr); }
+    .demo-status { color: #636a61; font-size: 16px; min-height: 25px; margin-top: 17px; }
+    .result-panel { background: #315b46; color: #f8f6f1; padding: 33px 36px; position: relative; overflow: hidden; min-height: 490px; }
+    .result-panel::after { content: ''; position: absolute; right: -90px; bottom: -120px; width: 360px; height: 360px; border: 1px solid #ffffff35; border-radius: 50%; box-shadow: 0 0 0 42px #ffffff0b,0 0 0 86px #ffffff08; }
+    .result-kicker { color: #d8c994; font: 700 17px 'DM Sans'; letter-spacing: .12em; }
+    .result-title { position: relative; z-index: 1; margin: 26px 0 14px; font-size: 37px; line-height: 1.3; }
+    .result-copy { position: relative; z-index: 1; font-size: 21px; line-height: 1.55; color: #e1e8de; }
+    .result-next { position: relative; z-index: 1; margin-top: 34px; padding-top: 21px; border-top: 1px solid #ffffff4a; font-size: 19px; line-height: 1.5; }
+    .demo-foot { margin-top: 14px; font-size: 15px; color: #747970; }
+    .screen { display: none; }
+    .screen.current { display: block; animation: appear .28s var(--ease); }
+    @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+    /* === SLIDE 5: RULE-BASED AI === */
+    .rule-demo { display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; margin-top: 38px; align-items: stretch; }
+    .rule-paper { background: #ece9df; padding: 31px 36px; border-left: 6px solid var(--rust); }
+    .rule-paper .label { color: #74766c; font: 700 17px 'DM Sans'; letter-spacing: .1em; }
+    .rule-text { margin: 24px 0; color: #202720; font: 700 34px/1.55 'DM Sans', var(--font-body); }
+    .rule-text em { color: var(--rust); font-style: normal; }
+    .engine-note { background: #e1e8df; padding: 32px 36px; }
+    .engine-note h3 { font-size: 27px; margin-bottom: 13px; }
+    .engine-note p { font-size: 21px; color: #4f5c51; line-height: 1.55; margin-bottom: 14px; }
+    .chain-tags { display: flex; gap: 11px; flex-wrap: wrap; margin-top: 17px; }
+    .chain-tags span { padding: 9px 14px; background: #f8f6f1; border: 1px solid #c6d0c3; font: 600 16px 'DM Sans'; color: #365441; }
+    .not-ml { margin-top: 24px; font-size: 19px; color: #6b7068; }
+
+    /* === SLIDE 6: LIMITS AND TRUST === */
+    .limit-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; margin-top: 40px; }
+    .limit-card { min-height: 330px; padding: 33px 35px; background: #eeece5; border-top: 5px solid #6c876c; }
+    .limit-card.caution { border-color: var(--rust); }
+    .limit-card h3 { font-size: 30px; margin: 0 0 20px; }
+    .limit-card ul { padding-left: 26px; margin: 0; color: #50584f; font-size: 22px; line-height: 1.65; }
+    .takeaway { margin-top: 27px; padding: 20px 25px; border: 1px solid #d5cebf; color: #485047; font-size: 20px; line-height: 1.5; }
+
+    /* === SLIDE 7: CLOSING === */
+    .closing-line { max-width: 1190px; margin: 60px 0 35px; font-size: 63px; line-height: 1.32; font-weight: 800; color: var(--ink); }
+    .closing-line span { color: var(--green); }
+    .source-link { display: inline-block; margin-top: 28px; color: #315b46; font-size: 18px; text-underline-offset: 5px; }
+    .controls-shell {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: #1f2521eF;
+      padding: 10px 13px;
+      border: 1px solid #ffffff28;
+      border-radius: 999px;
+      color: white;
+      box-shadow: 0 10px 32px #0004;
+    }
+    .nav-button {
+      border: 0;
+      cursor: pointer;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      color: white;
+      background: #ffffff1b;
+      font-size: 21px;
+    }
+    .nav-button:hover { background: #ffffff36; }
+    .counter { min-width: 77px; text-align: center; font: 600 14px 'DM Sans'; color: #f0eee6; }
+    .progress { width: 86px; height: 3px; border-radius: 4px; background: #ffffff36; overflow: hidden; }
+    .progress i { display: block; width: 14%; height: 100%; background: #d6ae57; transition: width .3s ease; }
+    .edit-indicator {
+      position: fixed;
+      z-index: 1200;
+      top: 14px;
+      left: 16px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      color: #fff;
+      background: #315b46;
+      font: 600 13px 'DM Sans';
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease;
+    }
+    body.edit-mode .edit-indicator { opacity: 1; }
+    body.edit-mode [data-editable] { outline: 1px dashed #b44b31; outline-offset: 3px; cursor: text; }
+    .toast {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 1300;
+      padding: 12px 17px;
+      background: #315b46;
+      color: white;
+      font: 600 14px 'DM Sans';
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: .2s ease;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: none; }
+  </style>
+</head>
+<body>
+  <div class="deck-viewport">
+    <main class="deck-stage" id="deckStage">
+      <section class="slide title-slide active visible" aria-label="หน้าปก">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="seed-mark"></div><div class="rice-leaf"></div>
+        <div class="content">
+          <div class="eyebrow reveal" data-editable>คู่มือภาคสนาม · ระบบผู้เชี่ยวชาญด้านข้าว</div>
+          <h1 class="title reveal" data-editable>เห็นอาการ<br>แล้วระบบถามอะไรต่อ?</h1>
+          <p class="lead reveal" data-editable>Rice-Crop Doctor เปลี่ยนอาการที่สังเกตได้ ให้เป็นการวินิจฉัยและคำแนะนำที่เกษตรกรนำไปใช้ต่อได้</p>
+          <div class="rule reveal"></div>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">01</span> AGRICULTURE KNOWLEDGE · MANAGE</div>
+      </section>
+
+      <section class="slide" aria-label="ผู้พัฒนาและขอบเขต">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">01 / ผู้พัฒนาและขอบเขต</div>
+          <h2 class="title reveal" style="font-size:67px;margin:22px 0 0">ต้นแบบเล็ก ๆ ที่เริ่มจากความรู้ของผู้เชี่ยวชาญ</h2>
+          <p class="builder-line reveal" data-editable><strong>พัฒนาโดย MANAGE</strong> · ความรู้ด้านโรคพืชและแมลงข้าวจากนักวิทยาศาสตร์ DRR และ APAU</p>
+          <div class="scope-stats reveal">
+            <div class="scope-block">
+              <div class="scope-top"><span class="scope-count">08</span><span class="scope-label">โรคและปัญหาขาดธาตุอาหาร</span></div>
+              <p class="scope-examples">ตัวอย่าง: โรคไหม้ · ใบจุดสีน้ำตาล · ขอบใบแห้ง · ขาดสังกะสี</p>
+              <button class="scope-toggle" aria-expanded="false" data-list="diseases">เปิดรายชื่อทั้งหมด +</button>
+              <ul class="scope-list" id="diseases"><li>Rice blast — โรคไหม้</li><li>Brown spots — ใบจุดสีน้ำตาล</li><li>Sheath blight — กาบใบแห้ง</li><li>Rice tungro virus — ทังโกร</li><li>False smut fungi — ดอกกระถิน</li><li>Bacterial leaf blight — ขอบใบแห้ง</li><li>Sheath rot — กาบใบเน่า</li><li>Zinc deficiency — ขาดสังกะสี</li></ul>
+            </div>
+            <div class="scope-block pests">
+              <div class="scope-top"><span class="scope-count">06</span><span class="scope-label">แมลงศัตรูพืช</span></div>
+              <p class="scope-examples">ตัวอย่าง: หนอนกอ · เพลี้ยกระโดดสีน้ำตาล · หนอนห่อใบ</p>
+              <button class="scope-toggle" aria-expanded="false" data-list="pests">เปิดรายชื่อทั้งหมด +</button>
+              <ul class="scope-list" id="pests"><li>Stem borers — หนอนกอข้าว</li><li>Rice gall midge — แมลงบั่ว</li><li>Brown plant hopper — เพลี้ยกระโดดสีน้ำตาล</li><li>Rice leaf folder — หนอนห่อใบข้าว</li><li>Green leafhopper — เพลี้ยจักจั่นสีเขียว</li><li>Gundhi bug — แมลงสิง</li></ul>
+            </div>
+          </div>
+          <p class="source-line reveal">ระบบต้นแบบเพื่อสนับสนุนการวินิจฉัยและให้คำปรึกษาในการผลิตข้าว</p>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">02</span> ขอบเขตตัวอย่างตามเอกสาร</div>
+      </section>
+
+      <section class="slide" aria-label="องค์ประกอบระบบ">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">02 / องค์ประกอบระบบ</div>
+          <h2 class="title reveal" style="font-size:70px;margin:22px 0 0">สี่ส่วนทำงานต่อกัน เหมือนปรึกษาผู้เชี่ยวชาญ</h2>
+          <div class="architecture reveal">
+            <div class="arch-card"><div class="arch-step">01 · รับข้อมูล</div><h3>หน้าจอถามตอบ</h3><p>ถามส่วนของต้นข้าวและอาการที่ผู้ใช้สังเกต พร้อมรับคำตอบกลับ</p></div>
+            <div class="arch-card"><div class="arch-step">02 · เก็บความรู้</div><h3>ฐานความรู้</h3><p>เก็บข้อเท็จจริงและกฎ IF…THEN ที่มาจากผู้เชี่ยวชาญ</p></div>
+            <div class="arch-card"><div class="arch-step">03 · ให้เหตุผล</div><h3>กลไกอนุมาน</h3><p>เทียบคำตอบกับเงื่อนไขในกฎ แล้วค่อยสรุปสาเหตุที่เข้ากัน</p></div>
+            <div class="arch-card"><div class="arch-step">04 · สื่อสารผล</div><h3>คำแนะนำ</h3><p>แสดงโรคหรือแมลงที่ระบุได้ และทางเลือกดูมาตรการป้องกัน/แก้ไข</p></div>
+            <span class="flow-arrow a1">→</span><span class="flow-arrow a2">→</span><span class="flow-arrow a3">→</span>
+          </div>
+          <div class="feedback-band reveal"><strong>จุดสำคัญ:</strong> คำตอบหนึ่งข้ออาจทำให้ระบบถามต่อ เพื่อเก็บข้อมูลให้พอแยกสาเหตุที่คล้ายกัน</div>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">03</span> จากอาการสู่คำตอบ</div>
+      </section>
+
+      <section class="slide" aria-label="ทดลองเส้นทางการวินิจฉัย">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">03 / ลองเดินตามระบบ</div>
+          <h2 class="title reveal" style="font-size:67px;margin:19px 0 0">ผู้ใช้ตอบ — ระบบถามต่อ — กฎพาไปสู่ผล</h2>
+          <div class="demo-shell reveal">
+            <div class="demo-console">
+              <div class="console-top"><strong>RICE-CROP DOCTOR / สาธิต</strong><span id="demoStep">ขั้นที่ 1 จาก 3</span></div>
+              <div class="screen current" data-screen="0">
+                <div class="demo-prompt">เริ่มจากส่วนไหนของต้นข้าวที่พบอาการ?</div>
+                <div class="choice-row"><button class="choice" data-part="ใบ">ใบ</button><button class="choice" data-part="กาบใบ">กาบใบ</button><button class="choice" data-part="ส่วนอื่น / พบแมลง">ส่วนอื่น / พบแมลง</button></div>
+              </div>
+              <div class="screen" data-screen="1">
+                <div class="demo-prompt" id="followPrompt">บนใบนั้นเห็นอาการแบบใด?</div>
+                <div class="choice-row symptoms"><button class="choice" data-symptom="จุดสีน้ำตาล">มีจุดสีน้ำตาล</button><button class="choice" data-symptom="รอยไหม้ / แห้ง">มีรอยไหม้หรือแห้ง</button></div>
+              </div>
+              <div class="screen" data-screen="2">
+                <div class="demo-prompt">ข้อมูลที่เลือก — ระบบใช้ตรวจเทียบกฎ</div>
+                <div id="answerSummary" class="note-card" style="padding:21px 24px;font-size:22px;line-height:1.55"></div>
+                <div style="display:flex;gap:13px;margin-top:20px"><button class="action" id="showDiagnosis">ดูผลวินิจฉัย</button><button class="action secondary" id="resetDemo">เริ่มใหม่</button></div>
+              </div>
+              <div class="demo-status" id="demoStatus" aria-live="polite">เลือกคำตอบหนึ่งข้อเพื่อเริ่ม</div>
+            </div>
+            <div class="result-panel" id="resultPanel" aria-live="polite">
+              <div class="result-kicker">ผลจากกฎในฐานความรู้</div>
+              <h3 class="result-title" id="resultTitle">รอข้อมูลจากผู้ใช้</h3>
+              <p class="result-copy" id="resultCopy">เริ่มตอบคำถามฝั่งซ้าย แล้วดูว่าคำตอบเดินทางผ่านองค์ประกอบใดบ้าง</p>
+              <div class="result-next" id="resultNext">คำแนะนำจะปรากฏหลังระบบระบุปัญหา</div>
+            </div>
+          </div>
+          <p class="demo-foot">สาธิตการไหลของระบบตามเอกสาร: ตัวอย่างนี้อธิบายแนวคิด ไม่ใช่คู่มือวินิจฉัยภาคสนามหรือชุดกฎฉบับจริง</p>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">04</span> ลองกดเลือกอาการ</div>
+      </section>
+
+      <section class="slide" aria-label="เทคนิค AI">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">04 / เทคนิค AI</div>
+          <h2 class="title reveal" style="font-size:70px;margin:22px 0 0">AI แบบกฎ: ให้ความรู้ผู้เชี่ยวชาญเป็นตัวพา</h2>
+          <div class="rule-demo reveal">
+            <div class="rule-paper"><div class="label">ตัวอย่างกฎเพื่ออธิบายหลักการ</div><div class="rule-text">IF <em>อาการที่เลือก</em><br>ตรงกับเงื่อนไขในฐานความรู้<br>THEN <em>สรุปโรคที่เป็นไปได้</em><br>และเสนอแนวทางที่มีอยู่</div><div class="tag">กฎแก้ไข/เพิ่มได้ เมื่อความรู้เปลี่ยน</div></div>
+            <div class="engine-note"><h3>กลไกอนุมานทำหน้าที่อะไร?</h3><p>ค้นกฎที่เงื่อนไขตรงกับข้อเท็จจริงจากผู้ใช้ แล้วเรียงเหตุผลไปสู่ข้อสรุป ระบบยังอาจถามเพิ่มก่อนตัดสินใจ</p><p>เอกสารกล่าวถึงวิธีอนุมานทั่วไป 2 แบบ:</p><div class="chain-tags"><span>Forward chaining · จากข้อมูลไปหาผล</span><span>Backward chaining · จากสมมติฐานย้อนหาหลักฐาน</span></div></div>
+          </div>
+          <p class="not-ml">เอกสารไม่ระบุว่า Rice-Crop Doctor ใช้ chaining แบบใด และไม่ได้บอกว่าใช้ machine learning — จึงไม่ควรเรียกว่าระบบเรียนรู้เอง</p>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">05</span> AI เชิงสัญลักษณ์ / ระบบผู้เชี่ยวชาญ</div>
+      </section>
+
+      <section class="slide" aria-label="จุดแข็งและข้อจำกัด">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">05 / ใช้ให้เหมาะกับบทบาท</div>
+          <h2 class="title reveal" style="font-size:72px;margin:22px 0 0">ช่วยตัดสินใจได้สม่ำเสมอ — แต่ยังต้องมีคนดูแล</h2>
+          <div class="limit-columns reveal">
+            <div class="limit-card"><h3>สิ่งที่ระบบช่วยได้</h3><ul><li>ถามอาการเป็นลำดับ ไม่ลืมคำถามสำคัญ</li><li>ให้คำตอบซ้ำ ๆ ได้สม่ำเสมอ</li><li>รวบความรู้หลายสาขาไว้เป็นคำแนะนำ</li></ul></div>
+            <div class="limit-card caution"><h3>สิ่งที่ระบบยังทำไม่ได้</h3><ul><li>ขาดสามัญสำนึกและความคิดสร้างสรรค์ในกรณีแปลก</li><li>ไม่ปรับตัวเองเมื่อสภาพแวดล้อมหรือองค์ความรู้เปลี่ยน</li><li>ต้องให้ผู้เชี่ยวชาญอัปเดตกฎและตรวจผล</li></ul></div>
+          </div>
+          <div class="takeaway reveal"><strong>บทบาทที่เหมาะ:</strong> ระบบช่วยจัดระเบียบการวินิจฉัยและให้คำปรึกษาแก่เกษตรกร/เจ้าหน้าที่ — คนยังเป็นผู้พิจารณาบริบทจริงและใช้วิจารณญาณ</div>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">06</span> เครื่องมือช่วยคิดสำหรับคนทำงาน</div>
+      </section>
+
+      <section class="slide" aria-label="สรุป">
+        <div class="paper-grain"></div><div class="binder"><i></i><i></i><i></i><i></i></div>
+        <div class="content">
+          <div class="eyebrow reveal">สรุป / จากความรู้สู่การตัดสินใจ</div>
+          <p class="closing-line reveal" data-editable>ระบบไม่ได้ “เดา” โรคจากภาพ<br>แต่ <span>ถามอาการ → เทียบกฎ → ส่งต่อคำแนะนำ</span></p>
+          <p class="lead reveal" data-editable style="max-width:1120px">นี่คือแก่นของ Rice-Crop Doctor: นำความรู้ผู้เชี่ยวชาญเรื่องข้าวมาใช้ซ้ำได้ ผ่านบทสนทนาที่ช่วยให้ผู้ใช้เดินทีละขั้น</p>
+          <div class="rule reveal"></div>
+          <a class="source-link reveal" href="https://www.scribd.com/document/373331120/AKM" target="_blank" rel="noreferrer">แหล่งข้อมูล: Advance Training Program on Agriculture Knowledge Management ↗</a>
+        </div>
+        <div class="side-tabs"><span>ข้าว</span><span>อาการ</span><span>กฎ</span><span>คำแนะนำ</span></div>
+        <div class="folio"><span class="slide-number">07</span> จบการนำเสนอ · ประมาณ 8 นาที</div>
+      </section>
+    </main>
+  </div>
+
+  <div class="deck-controls" aria-label="ตัวควบคุมสไลด์">
+    <div class="controls-shell">
+      <button class="nav-button" id="prev" aria-label="สไลด์ก่อนหน้า">←</button>
+      <span class="counter" id="counter">01 / 07</span>
+      <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+      <button class="nav-button" id="next" aria-label="สไลด์ถัดไป">→</button>
+    </div>
+  </div>
+  <div class="edit-indicator">โหมดแก้ไข · คลิกข้อความ · Ctrl+S บันทึก · E ออก</div>
+  <div class="toast" id="toast" role="status">บันทึกข้อความไว้ในเบราว์เซอร์นี้แล้ว</div>
+
+  <script>
+    /* === FIXED-STAGE SCALING AND SLIDE NAVIGATION === */
+    const stage = document.getElementById('deckStage');
+    const slides = [...document.querySelectorAll('.slide')];
+    let current = 0;
+    const scaleStage = () => {
+      const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      const x = (window.innerWidth - 1920 * factor) / 2;
+      const y = (window.innerHeight - 1080 * factor) / 2;
+      stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+    };
+    function showSlide(index) {
+      current = Math.max(0, Math.min(index, slides.length - 1));
+      slides.forEach((slide, i) => {
+        slide.classList.toggle('active', i === current);
+        slide.classList.toggle('visible', i === current);
+      });
+      document.getElementById('counter').textContent = `${String(current + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+      document.getElementById('progressBar').style.width = `${((current + 1) / slides.length) * 100}%`;
+    }
+    scaleStage();
+    window.addEventListener('resize', scaleStage);
+    document.getElementById('prev').addEventListener('click', () => showSlide(current - 1));
+    document.getElementById('next').addEventListener('click', () => showSlide(current + 1));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); showSlide(current + 1); }
+      if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); showSlide(current - 1); }
+      if (event.key.toLowerCase() === 'e' && !event.ctrlKey && !event.metaKey) { document.body.classList.toggle('edit-mode'); }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        const text = [...document.querySelectorAll('[data-editable]')].map(el => el.innerHTML);
+        localStorage.setItem('riceCropDoctorEdits', JSON.stringify(text));
+        const toast = document.getElementById('toast'); toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 1500);
+      }
+    });
+    let touchStartX = null;
+    document.addEventListener('touchstart', (event) => { touchStartX = event.changedTouches[0].screenX; }, {passive:true});
+    document.addEventListener('touchend', (event) => {
+      if (touchStartX === null) return;
+      const delta = event.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(delta) > 65) showSlide(current + (delta < 0 ? 1 : -1));
+      touchStartX = null;
+    }, {passive:true});
+    showSlide(0);
+
+    /* === EXPANDABLE DISEASE AND PEST LISTS === */
+    document.querySelectorAll('.scope-toggle').forEach(button => {
+      button.addEventListener('click', () => {
+        const list = document.getElementById(button.dataset.list);
+        const open = list.classList.toggle('open');
+        button.setAttribute('aria-expanded', String(open));
+        button.textContent = open ? 'ซ่อนรายชื่อ −' : 'เปิดรายชื่อทั้งหมด +';
+      });
+    });
+
+    /* === INTERACTIVE RULE-BASED DIAGNOSIS WALKTHROUGH === */
+    const screens = [...document.querySelectorAll('.screen')];
+    let demo = { part: '', symptom: '' };
+    function setScreen(index) {
+      screens.forEach((screen, i) => screen.classList.toggle('current', i === index));
+      document.getElementById('demoStep').textContent = `ขั้นที่ ${index + 1} จาก 3`;
+    }
+    document.querySelectorAll('[data-part]').forEach(button => {
+      button.addEventListener('click', () => {
+        demo.part = button.dataset.part;
+        document.querySelectorAll('[data-part]').forEach(item => item.classList.toggle('selected', item === button));
+        document.getElementById('followPrompt').textContent = demo.part === 'ใบ' ? 'บนใบนั้นเห็นอาการแบบใด?' : `บริเวณ ${demo.part} สังเกตอาการใด?`;
+        document.getElementById('demoStatus').textContent = `บันทึกตำแหน่งแล้ว: ${demo.part} · เลือกอาการเพื่อให้ระบบถามต่อ`;
+        setScreen(1);
+      });
+    });
+    document.querySelectorAll('[data-symptom]').forEach(button => {
+      button.addEventListener('click', () => {
+        demo.symptom = button.dataset.symptom;
+        document.querySelectorAll('[data-symptom]').forEach(item => item.classList.toggle('selected', item === button));
+        document.getElementById('answerSummary').innerHTML = `<strong>ส่วนที่พบ:</strong> ${demo.part}<br><strong>อาการที่เลือก:</strong> ${demo.symptom}<br><span style="color:#667064">กลไกอนุมานกำลังเทียบข้อมูลกับกฎในฐานความรู้…</span>`;
+        document.getElementById('demoStatus').textContent = 'ข้อมูลถูกส่งให้กลไกอนุมานตรวจเทียบ';
+        setScreen(2);
+      });
+    });
+    document.getElementById('showDiagnosis').addEventListener('click', () => {
+      const canMatchExample = demo.part === 'ใบ';
+      const brownSpot = demo.symptom === 'จุดสีน้ำตาล';
+      document.getElementById('resultTitle').textContent = canMatchExample
+        ? (brownSpot ? 'โรคใบจุดสีน้ำตาล' : 'โรคไหม้')
+        : 'ข้อมูลยังไม่พอให้สรุป';
+      document.getElementById('resultCopy').textContent = canMatchExample
+        ? 'ตัวอย่างนี้จับคู่กับหนึ่งในโรคที่ระบุไว้ในขอบเขตต้นแบบ'
+        : 'เมื่อส่วนของพืชและอาการยังไม่เข้ากับตัวอย่าง ระบบควรถามอาการเพิ่มก่อนให้ข้อสรุป';
+      document.getElementById('resultNext').textContent = canMatchExample
+        ? 'จากนั้นผู้ใช้เลือกดูมาตรการป้องกัน/แก้ไข หรือเริ่มตรวจโรคและแมลงรายการอื่น'
+        : 'การถามต่อช่วยจำกัดสาเหตุ แทนการสรุปจากข้อมูลที่ยังไม่ครบ';
+      document.getElementById('demoStatus').textContent = 'จบตัวอย่าง: ระบบแสดงผลและเปิดทางเลือกขั้นถัดไป';
+    });
+    document.getElementById('resetDemo').addEventListener('click', () => {
+      demo = { part: '', symptom: '' };
+      document.querySelectorAll('.choice').forEach(item => item.classList.remove('selected'));
+      document.getElementById('resultTitle').textContent = 'รอข้อมูลจากผู้ใช้';
+      document.getElementById('resultCopy').textContent = 'เริ่มตอบคำถามฝั่งซ้าย แล้วดูว่าคำตอบเดินทางผ่านองค์ประกอบใดบ้าง';
+      document.getElementById('resultNext').textContent = 'คำแนะนำจะปรากฏหลังระบบระบุปัญหา';
+      document.getElementById('demoStatus').textContent = 'เลือกคำตอบหนึ่งข้อเพื่อเริ่ม';
+      setScreen(0);
+    });
+
+    /* === INLINE TEXT EDITING === */
+    document.querySelectorAll('[data-editable]').forEach(el => {
+      el.addEventListener('click', () => { if (document.body.classList.contains('edit-mode')) el.contentEditable = 'true'; });
+      el.addEventListener('blur', () => { el.contentEditable = 'false'; });
+    });
+    try {
+      const saved = JSON.parse(localStorage.getItem('riceCropDoctorEdits') || '[]');
+      document.querySelectorAll('[data-editable]').forEach((el, i) => { if (saved[i]) el.innerHTML = saved[i]; });
+    } catch (_) { /* Ignore malformed local edits and keep the authored copy. */ }
+  </script>
+</body>
+</html>
